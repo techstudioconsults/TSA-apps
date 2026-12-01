@@ -11,6 +11,7 @@ import {
   Megaphone,
   PlaySquare,
   Sheet,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -34,6 +35,8 @@ interface Item {
   name: string;
   url: string;
   icon: LucideIcon;
+  // Other pages that count as this item (e.g. the lecture editor under My courses)
+  also?: string[];
 }
 
 interface Group {
@@ -51,7 +54,10 @@ export function staffMenu(role: {
       { items: [{ name: "Today", url: "/", icon: Home }] },
       {
         label: "People",
-        items: [{ name: "Students", url: "/students", icon: Users }],
+        items: [
+          { name: "Students", url: "/students", icon: Users },
+          { name: "Staff", url: "/staff", icon: UserCog },
+        ],
       },
       {
         label: "Teaching",
@@ -77,10 +83,17 @@ export function staffMenu(role: {
   }
   if (role.isTutor) {
     return [
-      { items: [{ name: "Today", url: "/", icon: Home }] },
       {
-        label: "Teaching",
-        items: [{ name: "Course content", url: "/learning", icon: PlaySquare }],
+        items: [
+          { name: "Today", url: "/", icon: Home },
+          {
+            name: "My courses",
+            url: "/my-courses",
+            icon: BookOpen,
+            also: ["/learning"],
+          },
+          { name: "My students", url: "/my-students", icon: Users },
+        ],
       },
     ];
   }
@@ -120,7 +133,9 @@ export function StaffSidebar({
               ) : null}
               <SidebarMenu className="gap-1">
                 {group.items.map((item) => {
-                  const current = isCurrent(pathname, item.url);
+                  const current = [item.url, ...(item.also ?? [])].some((url) =>
+                    isCurrent(pathname, url),
+                  );
                   const Icon = item.icon;
                   return (
                     <SidebarMenuItem key={item.url}>

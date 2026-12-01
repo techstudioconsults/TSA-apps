@@ -10,8 +10,8 @@ export const ROLES = {
 } as const;
 
 /**
- * Who may open the learning pages. Matters because the dashboard's HTTP client
- * logs people out on any 403, so a page the API forbids must not even load.
+ * Who may open which pages. Tutors can open the learning pages, but the API
+ * only lets them work on the courses assigned to them on the Staff page.
  */
 export function useStaffRole() {
   const { data, isError } = useCurrentUser();

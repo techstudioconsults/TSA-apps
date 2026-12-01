@@ -70,5 +70,18 @@ export const queryKeys = {
     today: ["students", "today"] as const,
   },
 
+  staff: {
+    all: ["staff"] as const,
+    list: ["staff", "list"] as const,
+  },
+
+  // A tutor's own Today and students
+  teaching: {
+    all: ["teaching"] as const,
+    today: ["teaching", "today"] as const,
+    students: (filters: object) => ["teaching", "students", filters] as const,
+    student: (id: string) => ["teaching", "student", id] as const,
+  },
+
   // Add other domains as needed
 };
