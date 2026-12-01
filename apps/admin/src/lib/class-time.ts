@@ -86,3 +86,9 @@ export function lengthLabel(minutes: number): string {
 }
 
 export const LENGTHS = [30, 45, 60, 90, 120, 150, 180, 240];
+
+/** "Tue 8 Dec, 11:59 PM WAT", or "No due date". */
+export function dueLabel(date: string | null, time: string | null): string {
+  if (!date) return "No due date";
+  return `${dayLabel(date, "short")}, ${timeLabel(time || "23:59")} WAT`;
+}
