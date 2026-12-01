@@ -17,7 +17,7 @@ export const learnService = {
       http.get(`/learn/courses/${encodeURIComponent(idOrSlug)}`),
     ),
 
-  /** Sets the week to start at; weeks before it count as skipped. Returns the updated outline. */
+  /** Sets the week to start at and marks every lecture before it as done. Returns the updated outline. */
   chooseStart: (idOrSlug: string, sectionId: string) =>
     unwrap<CourseOutline>(
       http.put(`/learn/courses/${encodeURIComponent(idOrSlug)}/start`, {

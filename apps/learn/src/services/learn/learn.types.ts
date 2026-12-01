@@ -46,7 +46,7 @@ export interface OutlineSection {
   id: string;
   title: string;
   lectures: OutlineLecture[];
-  /** Before the week the student chose to start at, and not finished */
+  /** Before the week the student chose to start at but still unfinished (e.g. a lecture added later) */
   skipped?: boolean;
 }
 

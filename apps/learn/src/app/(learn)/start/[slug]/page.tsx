@@ -22,7 +22,7 @@ const card =
 
 /**
  * Asked once, on first login, of students imported from Thinkific: their progress could
- * not be moved, so they pick the week they had reached. Earlier weeks count as skipped.
+ * not be moved, so they pick the week they had reached. Every lecture before it is marked as done.
  */
 export default function ChooseStartPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -118,9 +118,9 @@ export default function ChooseStartPage() {
                   Where do you want to start?
                 </h2>
                 <p className="text-ink-muted m-0 text-[13px] leading-[18px]">
-                  Your progress on the old site could not be moved. Pick a week
-                  and the weeks before it are set aside as skipped. You can
-                  watch them any time.
+                  Your progress on the old site could not be moved. Pick the
+                  week you reached and every lecture before it is marked as
+                  done. You can still rewatch them any time.
                 </p>
                 {sections[0] ? (
                   <>
