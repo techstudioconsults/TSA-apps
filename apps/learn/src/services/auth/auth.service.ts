@@ -16,6 +16,12 @@ export interface LoginResult {
 
 export type PasswordLinkPurpose = "reset" | "invite";
 
+export interface ResetResult {
+  reset: true;
+  user?: CurrentUser;
+  tokens?: { access: string; refresh: string };
+}
+
 export interface VerifiedLink {
   valid: true;
   purpose: PasswordLinkPurpose;
@@ -41,8 +47,24 @@ export const authService = {
   verifyLink: (token: string) =>
     unwrap<VerifiedLink>(http.post("/auth/reset-password/verify", { token })),
 
+  /** Students come back signed in (user + tokens); staff, and older API versions, don't. */
   resetPassword: (token: string, password: string) =>
-    unwrap<{ reset: true }>(
-      http.post("/auth/reset-password", { token, password }),
+    unwrap<ResetResult>(http.post("/auth/reset-password", { token, password })),
+
+  updateName: (firstName: string, lastName: string) =>
+    unwrap<CurrentUser>(
+      http.patch("/users/me", {
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+      }),
+    ),
+
+  changePassword: (currentPassword: string, password: string) =>
+    unwrap<unknown>(
+      http.patch("/users/change-password", {
+        currentPassword,
+        password,
+        confirmPassword: password,
+      }),
     ),
 };

@@ -2,14 +2,17 @@
 
 import { CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import { useState } from "react";
 
 import { LectureIcon } from "@/components/lecture-icon";
 import { Notice } from "@/components/notice";
 import { ErrorBlock, LoadingBlock } from "@/components/page-state";
 import { ProgressBar } from "@/components/progress-bar";
 import { SiteHeader } from "@/components/site-header";
-import { config } from "@/lib/config";
+import { supportLink } from "@/lib/config";
+import { splitWeekTitle } from "@/lib/weeks";
+import { useCurrentUser } from "@/services/auth/auth.queries";
 import { lectureMeta } from "@/lib/format";
 import { errorMessage } from "@/lib/http/http";
 import {
@@ -21,89 +24,131 @@ import type { LectureDetail } from "@/services/learn/learn.types";
 import { LectureBody } from "./lecture-body";
 import { VideoPlayer } from "./video-player";
 
-function CourseSidebar({ lecture }: { lecture: LectureDetail }) {
-  const outline = useCourseOutline(lecture.course.slug ?? lecture.course.id);
+/** The lecture's own week, not the whole course: 143 rows under a video is too many on a phone. */
+function WeekSidebar({ lecture }: { lecture: LectureDetail }) {
+  const courseKey = lecture.course.slug ?? lecture.course.id;
+  const outline = useCourseOutline(courseKey);
+  const [showAll, setShowAll] = useState(false);
   const data = outline.data;
+  const weekIndex = data
+    ? data.sections.findIndex((s) => s.id === lecture.section.id)
+    : -1;
+  const week = weekIndex >= 0 && data ? data.sections[weekIndex] : null;
+  const position = week
+    ? week.lectures.findIndex((l) => l.id === lecture.id)
+    : -1;
+  const done = week ? week.lectures.filter((l) => l.completed).length : 0;
+  const total = week?.lectures.length ?? 0;
+  // On phones, show the lectures either side of this one until "Show all" is pressed
+  const near = (index: number) =>
+    showAll || position < 0 || Math.abs(index - position) <= 1;
+  const title = week ? splitWeekTitle(week.title).week : lecture.section.title;
+
   return (
     <aside
-      aria-label="Course content"
-      className="border-line flex flex-col overflow-hidden rounded-2xl border bg-white lg:sticky lg:top-6 lg:max-h-[calc(100vh-48px)]"
+      aria-label="This week"
+      className="flex flex-col gap-3 lg:sticky lg:top-6 lg:max-h-[calc(100vh-48px)]"
     >
-      <div className="border-line-soft flex flex-col gap-2 border-b px-5 py-4">
-        <Link
-          href={`/courses/${lecture.course.slug ?? lecture.course.id}`}
-          className="text-ink text-[15px] font-semibold no-underline"
-        >
-          {lecture.course.title}
-        </Link>
-        {data ? (
-          <>
+      <section className="border-line flex min-h-0 flex-col overflow-hidden rounded-[10px] border bg-white">
+        <div className="border-line-soft flex flex-col gap-2 border-b px-4 py-3 sm:px-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-display m-0 text-base leading-6 font-semibold">
+              {weekIndex >= 0 ? `Week ${weekIndex + 1}` : "This week"}
+            </h2>
+            {week ? (
+              <span className="text-ink-muted shrink-0 text-[13px]">
+                {done} of {total} done
+              </span>
+            ) : null}
+          </div>
+          {title && !/^week\s*\d+$/i.test(title) ? (
+            <p className="text-ink-muted m-0 text-[13px] [overflow-wrap:anywhere]">
+              {title}
+            </p>
+          ) : null}
+          {week ? (
             <ProgressBar
-              value={data.progress.percent}
-              label="Course progress"
+              value={total ? (done / total) * 100 : 0}
+              label="This week's progress"
               size="sm"
             />
-            <span className="text-ink-muted text-[13px]">
-              {data.progress.completedLectures} of {data.progress.totalLectures}{" "}
-              done
-            </span>
-          </>
+          ) : null}
+        </div>
+        <div className="min-h-0 overflow-y-auto">
+          {!week ? (
+            <div className="p-4">
+              {outline.isError ? (
+                <p className="text-ink-muted m-0 text-[13px]">
+                  We couldn&apos;t load this week&apos;s lectures.
+                </p>
+              ) : (
+                <LoadingBlock lines={2} label="Loading this week" />
+              )}
+            </div>
+          ) : (
+            <ol className="m-0 list-none p-0">
+              {week.lectures.map((item, index) => {
+                const current = item.id === lecture.id;
+                const inner = (
+                  <>
+                    <LectureIcon
+                      type={item.type}
+                      completed={item.completed}
+                      locked={item.locked}
+                    />
+                    <span className="min-w-0 flex-1 text-sm leading-5 [overflow-wrap:anywhere]">
+                      {item.title}
+                    </span>
+                    <span className="text-ink-muted shrink-0 text-xs whitespace-nowrap">
+                      {lectureMeta(item.type, item.durationSeconds)}
+                    </span>
+                  </>
+                );
+                const base =
+                  "flex min-h-12 items-center gap-3 px-4 py-2.5 sm:px-5";
+                return (
+                  <li
+                    key={item.id}
+                    className={`border-line-soft border-b last:border-b-0 ${near(index) ? "" : "max-lg:hidden"}`}
+                  >
+                    {item.locked ? (
+                      <div className={`${base} text-ink-muted`}>{inner}</div>
+                    ) : (
+                      <Link
+                        href={`/lectures/${item.id}`}
+                        aria-current={current ? "page" : undefined}
+                        className={`${base} no-underline ${current ? "bg-action-soft text-action border-action border-l-[3px] pl-[13px] font-semibold sm:pl-[17px]" : "text-ink hover:bg-surface-sunken"}`}
+                      >
+                        {inner}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
+        {week && total > 3 && !showAll ? (
+          <button
+            type="button"
+            onClick={() => setShowAll(true)}
+            className="text-action border-line-soft hover:bg-surface-sunken min-h-12 border-t text-[15px] font-semibold lg:hidden"
+          >
+            Show all {total} lectures
+          </button>
         ) : null}
-      </div>
-      <div className="overflow-y-auto">
-        {!data ? (
-          <div className="p-4">
-            <LoadingBlock lines={2} label="Loading course content" />
-          </div>
-        ) : (
-          data.sections.map((section, index) => (
-            <section key={section.id} aria-labelledby={`side-${section.id}`}>
-              <h3
-                id={`side-${section.id}`}
-                className="bg-surface-sunken text-ink-muted m-0 px-5 py-2.5 text-xs font-semibold tracking-[0.04em] uppercase"
-              >
-                Module {index + 1}: {section.title}
-              </h3>
-              <ol className="m-0 list-none p-0">
-                {section.lectures.map((item) => {
-                  const current = item.id === lecture.id;
-                  const inner = (
-                    <>
-                      <LectureIcon
-                        type={item.type}
-                        completed={item.completed}
-                        locked={item.locked}
-                      />
-                      <span className="flex-1 text-sm leading-5">
-                        {item.title}
-                      </span>
-                      <span className="text-ink-muted text-xs whitespace-nowrap">
-                        {lectureMeta(item.type, item.durationSeconds)}
-                      </span>
-                    </>
-                  );
-                  const base = "flex min-h-12 items-center gap-3 px-5 py-2.5";
-                  return (
-                    <li key={item.id}>
-                      {item.locked ? (
-                        <div className={`${base} text-ink-muted`}>{inner}</div>
-                      ) : (
-                        <Link
-                          href={`/lectures/${item.id}`}
-                          aria-current={current ? "page" : undefined}
-                          className={`${base} no-underline ${current ? "bg-action-soft text-action border-action border-l-[3px] pl-[17px] font-semibold" : "text-ink hover:bg-surface-sunken"}`}
-                        >
-                          {inner}
-                        </Link>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
-          ))
-        )}
-      </div>
+      </section>
+      <Link
+        href={`/courses/${courseKey}`}
+        className="border-line text-ink hover:bg-surface-sunken flex h-12 items-center justify-between rounded-[10px] border bg-white px-4 text-[15px] font-semibold no-underline"
+      >
+        {data ? `All ${data.sections.length} weeks` : "All weeks"}
+        <ChevronRight
+          className="text-ink-muted size-5"
+          strokeWidth={1.5}
+          aria-hidden
+        />
+      </Link>
     </aside>
   );
 }
@@ -114,7 +159,9 @@ function VideoState({ lecture }: { lecture: LectureDetail }) {
       <Notice tone="danger" title="This video can't play right now.">
         We&apos;ve been told and are fixing it.{" "}
         <a
-          href={config.supportUrl}
+          href={supportLink(
+            `Hello Tech Studio Academy, the video "${lecture.title}" will not play.`,
+          )}
           target="_blank"
           rel="noopener noreferrer"
           className="font-semibold underline"
@@ -169,6 +216,8 @@ function CompleteButton({ lecture }: { lecture: LectureDetail }) {
 
 export default function LecturePage() {
   const { id } = useParams<{ id: string }>();
+  const welcome = useSearchParams().get("welcome") === "1";
+  const { data: user } = useCurrentUser();
   const lecture = useLecture(id);
   const data = lecture.data;
   const track = Boolean(data?.enrolled);
@@ -176,7 +225,10 @@ export default function LecturePage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto grid max-w-[1320px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <main
+        id="main"
+        className="mx-auto grid max-w-[1320px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_360px]"
+      >
         {lecture.isLoading ? (
           <LoadingBlock label="Loading the lecture" />
         ) : lecture.isError || !data ? (
@@ -186,7 +238,7 @@ export default function LecturePage() {
               className="text-action flex min-h-11 w-fit items-center gap-1 text-[15px] font-medium no-underline"
             >
               <ChevronLeft className="size-4" strokeWidth={1.5} aria-hidden />{" "}
-              My courses
+              Home
             </Link>
             <ErrorBlock
               message={errorMessage(
@@ -199,6 +251,15 @@ export default function LecturePage() {
         ) : (
           <>
             <article className="flex min-w-0 flex-col gap-5">
+              {welcome && data.enrolled ? (
+                <Notice
+                  tone="success"
+                  title={`Welcome${user ? `, ${user.firstName}` : ""}. Your password is saved.`}
+                >
+                  This is the first lecture of {data.course.title}. Press play
+                  to start.
+                </Notice>
+              ) : null}
               <nav
                 aria-label="Breadcrumb"
                 className="text-ink-muted flex flex-wrap items-center gap-1 text-[13px]"
@@ -214,7 +275,9 @@ export default function LecturePage() {
                   strokeWidth={1.5}
                   aria-hidden
                 />
-                <span>{data.section.title}</span>
+                <span className="[overflow-wrap:anywhere]">
+                  {splitWeekTitle(data.section.title).week}
+                </span>
               </nav>
               {data.type === "video" ? (
                 data.video ? (
@@ -282,7 +345,7 @@ export default function LecturePage() {
                 )}
               </nav>
             </article>
-            <CourseSidebar lecture={data} />
+            <WeekSidebar lecture={data} />
           </>
         )}
       </main>

@@ -15,6 +15,8 @@ import { errorMessage } from "@/lib/http/http";
 import { tokenManager } from "@/lib/http/token-manager";
 import { PASSWORD_RULES, passwordProblems } from "@/lib/password-rules";
 import { useResetPassword, useVerifyLink } from "@/services/auth/auth.queries";
+import { STUDENT_ROLE } from "@/services/auth/auth.service";
+import { useQueryClient } from "@tanstack/react-query";
 import { ForgotPasswordForm } from "../forgot-password/forgot-password-form";
 
 const schema = z
@@ -44,6 +46,7 @@ export function ResetPasswordView() {
     if (token) window.history.replaceState(null, "", "/reset-password");
   }, [token]);
 
+  const client = useQueryClient();
   const link = useVerifyLink(token);
   const reset = useResetPassword();
   const {
@@ -84,8 +87,20 @@ export function ResetPasswordView() {
   const invite = link.data.purpose === "invite";
 
   const onSubmit = async (values: FormValues) => {
-    await reset.mutateAsync({ token, password: values.password });
+    let result: Awaited<ReturnType<typeof reset.mutateAsync>>;
+    try {
+      result = await reset.mutateAsync({ token, password: values.password });
+    } catch {
+      return; // Shown above the fields from reset.error
+    }
     tokenManager.logout();
+    client.clear();
+    // Students come back signed in, so a new student goes straight to their course
+    if (result?.tokens?.access && result.user?.role === STUDENT_ROLE) {
+      tokenManager.setAuth(result.tokens.access);
+      router.replace("/welcome");
+      return;
+    }
     router.replace("/login?reset=1");
   };
 
@@ -166,11 +181,11 @@ export function ResetPasswordView() {
           {reset.isPending ? (
             <Loader2 className="size-5 animate-spin" aria-hidden />
           ) : null}
-          {invite ? "Set password" : "Save new password"}
+          {invite ? "Save and start learning" : "Save new password"}
         </button>
         <p className="text-ink-muted m-0 text-xs leading-4">
-          This link works once. Saving a password signs you out on any other
-          device.
+          This link works once. Saving signs you in here and signs you out on
+          any other device.
         </p>
       </form>
     </Card>
