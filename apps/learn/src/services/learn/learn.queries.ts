@@ -9,7 +9,7 @@ import {
 
 import { queryKeys } from "@/lib/react-query/query-keys";
 import { pickPrimaryCourse } from "@/lib/weeks";
-import { learnService } from "./learn.service";
+import { learnService, type WorkPayload } from "./learn.service";
 
 export function useMyCourses() {
   return useQuery({
@@ -37,6 +37,53 @@ export function useChooseStart(idOrSlug: string) {
       client.setQueryData(queryKeys.outline(idOrSlug), outline);
       return refreshProgressViews(client);
     },
+  });
+}
+
+export function useSchedule() {
+  return useQuery({
+    queryKey: queryKeys.schedule,
+    queryFn: learnService.schedule,
+    // Keeps "next class" and "on now" current while a page stays open
+    refetchInterval: 5 * 60_000,
+  });
+}
+
+export function useWork() {
+  return useQuery({
+    queryKey: queryKeys.work,
+    queryFn: learnService.assignments,
+  });
+}
+
+export function useWorkItem(id: string) {
+  return useQuery({
+    queryKey: queryKeys.workItem(id),
+    queryFn: () => learnService.assignment(id),
+  });
+}
+
+/** Saving or handing in returns the updated work; lists and certificates refresh. */
+export function useSaveWork(id: string, mode: "draft" | "submit") {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: WorkPayload) =>
+      mode === "draft"
+        ? learnService.saveWork(id, body)
+        : learnService.submitWork(id, body),
+    onSuccess: (detail) => {
+      client.setQueryData(queryKeys.workItem(id), detail);
+      void client.invalidateQueries({ queryKey: queryKeys.work, exact: true });
+      if (mode === "submit")
+        void client.invalidateQueries({ queryKey: queryKeys.certificates });
+    },
+  });
+}
+
+export function useCertificates() {
+  return useQuery({
+    queryKey: queryKeys.certificates,
+    queryFn: learnService.certificates,
   });
 }
 

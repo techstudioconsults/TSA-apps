@@ -29,7 +29,12 @@ import { useCurrentUser } from "@/services/auth/auth.queries";
 import {
   useCourseOutline,
   usePrimaryCourse,
+  useSchedule,
+  useWork,
 } from "@/services/learn/learn.queries";
+import { dueLabel, dueSoon } from "@/lib/work";
+import { LiveClassItem } from "@/components/live-class";
+import { addDays, groupSchedule, isLive } from "@/lib/schedule";
 import type { MyCourse } from "@/services/learn/learn.types";
 
 const card =
@@ -150,6 +155,105 @@ function ProgrammeCard({ item }: { item: MyCourse }) {
   );
 }
 
+/** The next live class, if one is coming up in the next seven days. Nothing otherwise. */
+function NextClass({ place }: { place: "top" | "below" }) {
+  const schedule = useSchedule();
+  if (!schedule.data) return null;
+  const { next } = groupSchedule(schedule.data.classes, schedule.data.today);
+  if (!next || next.date > addDays(schedule.data.today, 7)) return null;
+  // Today's class goes above the lectures; later ones below, so Resume stays near the top
+  const today = next.date === schedule.data.today;
+  if ((place === "top") !== today) return null;
+  const live = isLive(next);
+  return (
+    <section
+      aria-labelledby="next-class-heading"
+      className={`${card} overflow-hidden`}
+    >
+      <div className="flex items-baseline justify-between gap-2 px-4 pt-3">
+        <h2
+          id="next-class-heading"
+          className="font-display m-0 text-base font-semibold"
+        >
+          {live
+            ? "Live class on now"
+            : next.date === schedule.data.today
+              ? "Live class today"
+              : "Next live class"}
+        </h2>
+        <Link
+          href="/schedule"
+          className="text-action flex min-h-11 items-center text-[13px] font-semibold no-underline"
+        >
+          Full schedule
+        </Link>
+      </div>
+      <LiveClassItem item={next} showDay={next.date !== schedule.data.today} />
+    </section>
+  );
+}
+
+/** Work still to do that's due in the next week (overdue first). Nothing when there's none. */
+function DueSoon() {
+  const work = useWork();
+  if (!work.data) return null;
+  const items = dueSoon(work.data).slice(0, 3);
+  if (!items.length) return null;
+  return (
+    <section
+      aria-labelledby="due-heading"
+      className={`${card} overflow-hidden`}
+    >
+      <div className="flex items-baseline justify-between gap-2 px-4 pt-3">
+        <h2
+          id="due-heading"
+          className="font-display m-0 text-base font-semibold"
+        >
+          Due soon
+        </h2>
+        <Link
+          href="/assignments"
+          className="text-action flex min-h-11 items-center text-[13px] font-semibold no-underline"
+        >
+          All assignments
+        </Link>
+      </div>
+      <ul className="divide-line m-0 list-none divide-y p-0">
+        {items.map((w) => (
+          <li key={w.id}>
+            <Link
+              href={`/assignments/${w.id}`}
+              className="text-ink flex items-center gap-3 px-4 py-3 no-underline"
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-[15px] leading-[22px] font-semibold [overflow-wrap:anywhere]">
+                  {w.title}
+                </span>
+                <span
+                  className={`text-[13px] ${w.overdue ? "text-caution font-semibold" : "text-ink-muted"}`}
+                >
+                  {w.overdue ? "Overdue · was due " : "Due "}
+                  {dueLabel(w.dueDate, w.dueTime)}
+                  {w.state === "draft"
+                    ? " · draft saved"
+                    : w.state === "resubmit"
+                      ? " · sent back to you"
+                      : ""}
+                </span>
+              </span>
+              <ChevronRight
+                className="text-ink-muted size-5 shrink-0"
+                strokeWidth={1.5}
+                aria-hidden
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ThisWeek({ item, others }: { item: MyCourse; others: MyCourse[] }) {
   const slug = item.course.slug ?? item.course.id;
   const outline = useCourseOutline(slug);
@@ -229,12 +333,17 @@ function ThisWeek({ item, others }: { item: MyCourse; others: MyCourse[] }) {
           </div>
         ) : null}
 
+        <NextClass place="top" />
+
         <section
           aria-label={`Week ${week.number} lectures`}
           className={`${card} overflow-hidden`}
         >
           <WeekPlanList lectures={week.section.lectures} nextId={nextId} />
         </section>
+
+        <NextClass place="below" />
+        <DueSoon />
       </div>
 
       <aside

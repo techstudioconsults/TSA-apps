@@ -51,6 +51,11 @@ export function errorMessage(
   return fallback;
 }
 
+/** True when the API answered 404 (gone, never existed, or not open to this student). */
+export function isNotFound(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 404;
+}
+
 /** Unwraps the API's { success, data, message } envelope. */
 export async function unwrap<T>(
   request: Promise<{ data: ApiResponse<T> }>,

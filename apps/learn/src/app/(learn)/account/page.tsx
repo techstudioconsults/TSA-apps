@@ -9,6 +9,7 @@ import { z } from "zod";
 import { Notice } from "@/components/notice";
 import { ErrorBlock, LoadingBlock } from "@/components/page-state";
 import { PasswordField } from "@/components/password-field";
+import { Certificates } from "@/components/certificates";
 import { SiteHeader, useLogout } from "@/components/site-header";
 import { TextField } from "@/components/text-field";
 import { formatWhatsApp, supportLink } from "@/lib/config";
@@ -268,6 +269,8 @@ export default function AccountPage() {
               </h2>
               <PasswordForm />
             </section>
+
+            <Certificates className={card} />
 
             <section aria-labelledby="help-heading" className={card}>
               <h2
