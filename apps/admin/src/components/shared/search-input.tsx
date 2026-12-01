@@ -4,7 +4,7 @@ import {
   Input,
   Popover,
   PopoverContent,
-  PopoverTrigger,
+  PopoverAnchor,
   ScrollArea,
 } from "@workspace/ui/components";
 import { EmptyState } from "@workspace/ui/lib";
@@ -171,7 +171,7 @@ export function GlobalSearchInput({
 
   return (
     <Popover open={showDropdown} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+      <PopoverAnchor asChild>
         <div
           className={cn(
             "bg-background border-border focus-within:ring-ring relative flex h-10 w-full min-w-[500px] items-center gap-2 rounded-md border px-3 transition-colors focus-within:ring-2 focus-within:ring-offset-0",
@@ -182,7 +182,8 @@ export function GlobalSearchInput({
           <Search className="text-muted-foreground h-4 w-4 shrink-0" />
           <Input
             ref={inputReference}
-            type="text"
+            type="search"
+            aria-label="Search"
             placeholder={placeholder}
             value={searchQuery}
             onChange={handleInputChange}
@@ -207,7 +208,7 @@ export function GlobalSearchInput({
             </button>
           )}
         </div>
-      </PopoverTrigger>
+      </PopoverAnchor>
       <PopoverContent
         sideOffset={16}
         align="start"

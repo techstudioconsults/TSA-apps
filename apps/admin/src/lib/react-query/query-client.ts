@@ -8,7 +8,8 @@ export const queryClient = new QueryClient({
       staleTime: 1000 * 60 * 5, // 5 minutes
       refetchOnWindowFocus: false,
       retry: (failureCount, error: any) => {
-        if (error?.response?.status === 401) return false;
+        // Signed out, not allowed, or not there: asking again won't change the answer
+        if ([401, 403, 404].includes(error?.response?.status)) return false;
         return failureCount < 3;
       },
     },
