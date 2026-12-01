@@ -14,7 +14,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { AlertModal, ErrorEmptyState } from "@workspace/ui/lib";
+import { AlertModal } from "@workspace/ui/lib";
 import {
   useCurriculumQuery,
   useDeleteLectureMutation,
@@ -29,6 +29,7 @@ import {
   timeLeft,
   useVideoUpload,
 } from "../../../_components/use-video-upload";
+import { LoadError } from "../../../_components/load-error";
 import {
   apiError,
   formatDuration,
@@ -278,7 +279,8 @@ export default function LectureEditorPage() {
     [processing],
   );
 
-  if (query.isError) return <ErrorEmptyState onRetry={query.refetch} />;
+  if (query.isError)
+    return <LoadError error={query.error} onRetry={query.refetch} />;
   if (!lecture) {
     return (
       <div

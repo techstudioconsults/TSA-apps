@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ArrowRight,
   MessageCircle,
-  PlaySquare,
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
@@ -16,6 +15,10 @@ import {
   useDashboardStudentsQuery,
   useTodayQuery,
 } from "@/services/students/students.queries";
+import {
+  useTutorStudentsQuery,
+  useTutorTodayQuery,
+} from "@/services/teaching/teaching.queries";
 import { lastSeen, naira, whatsAppLink } from "@/lib/student-status";
 import { useStaffRole } from "../learning/_components/use-staff-role";
 import { StatusPill, type PillTone } from "../learning/_components/status-pill";
@@ -106,22 +109,41 @@ function Step({
   );
 }
 
-function QuietList() {
-  const quiet = useDashboardStudentsQuery({
-    status: "gone_quiet",
-    sort: "last_active",
-    page: 1,
-    limit: 5,
-  });
+interface QuietRow {
+  id: string;
+  user: { firstName: string; lastName: string; email: string };
+  whatsAppNumber: string;
+  access: { course: { title: string } } | null;
+  progress?: { completedLectures: number; totalLectures: number };
+  lastActivityAt: string | null;
+}
+
+/** The five students quiet the longest, with a WhatsApp nudge. Shared by the admin and tutor Today. */
+function QuietTable({
+  title,
+  quiet,
+  studentHref,
+  seeAllHref,
+}: {
+  title: string;
+  quiet: {
+    data?: { items: QuietRow[] };
+    isLoading: boolean;
+    isError: boolean;
+    refetch: () => unknown;
+  };
+  studentHref: (id: string) => string;
+  seeAllHref: string;
+}) {
   const rows = quiet.data?.items ?? [];
   return (
     <section aria-labelledby="quiet-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="quiet-heading" className="text-lg font-semibold">
-          Gone quiet the longest
+          {title}
         </h2>
         <Link
-          href="/students?status=gone_quiet&sort=last_active"
+          href={seeAllHref}
           className="text-primary text-sm font-semibold hover:underline"
         >
           See all
@@ -179,7 +201,7 @@ function QuietList() {
                     <tr key={s.id} className="border-t">
                       <td className="px-4 py-3">
                         <Link
-                          href={`/students/${s.id}`}
+                          href={studentHref(s.id)}
                           className="text-primary font-semibold hover:underline"
                         >
                           {name}
@@ -356,17 +378,98 @@ function AdminToday() {
   );
 }
 
-function TutorToday() {
+function QuietList() {
+  const quiet = useDashboardStudentsQuery({
+    status: "gone_quiet",
+    sort: "last_active",
+    page: 1,
+    limit: 5,
+  });
   return (
-    <section className={`${card} max-w-[640px] gap-3`}>
-      <h2 className="text-base font-semibold">Your courses</h2>
-      <p className="text-muted-foreground text-sm">
-        Add and replace lectures, and check how far students have got.
-      </p>
-      <Link href="/learning" className={`${primaryBtn} w-fit`}>
-        <PlaySquare className="size-4" aria-hidden /> Open course content
-      </Link>
-    </section>
+    <QuietTable
+      title="Gone quiet the longest"
+      quiet={quiet}
+      studentHref={(id) => `/students/${id}`}
+      seeAllHref="/students?status=gone_quiet&sort=last_active"
+    />
+  );
+}
+
+function TutorToday() {
+  const today = useTutorTodayQuery();
+  const hasCourses = (today.data?.courses ?? 0) > 0;
+  const quiet = useTutorStudentsQuery(
+    { status: "gone_quiet", sort: "last_active", page: 1, limit: 5 },
+    hasCourses,
+  );
+
+  if (today.isLoading)
+    return (
+      <div
+        role="status"
+        aria-label="Loading today's numbers"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+      >
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="bg-muted h-40 animate-pulse rounded-lg" />
+        ))}
+      </div>
+    );
+  if (today.isError || !today.data)
+    return <ErrorEmptyState onRetry={today.refetch} />;
+
+  const d = today.data;
+  if (!hasCourses)
+    return (
+      <section className={`${card} max-w-[640px] gap-2`}>
+        <h2 className="text-base font-semibold">
+          No courses assigned to you yet
+        </h2>
+        <p className="text-muted-foreground text-sm">
+          Once an admin assigns your courses on the Staff page, your students
+          and lectures appear here.
+        </p>
+      </section>
+    );
+
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <Queue
+          title="Falling behind"
+          value={d.students.goneQuiet}
+          tag="Needs a nudge"
+          tone="warning"
+          text={`Your students with no lecture watched in the last ${d.rules.quietDays} days.`}
+          href="/my-students?status=gone_quiet&sort=last_active"
+          action="See who"
+        />
+        <Queue
+          title="Not started"
+          value={d.students.notStarted}
+          tag="Needs a nudge"
+          tone="warning"
+          text="Set up their account but haven't opened a lecture yet."
+          href="/my-students?status=not_started"
+          action="See who"
+        />
+        <Queue
+          title="Your students"
+          value={d.students.withAccess}
+          tag={`${d.courses} ${d.courses === 1 ? "course" : "courses"}`}
+          tone="info"
+          text={`${d.students.active} active in the last ${d.rules.quietDays} days · ${d.students.finished} finished.`}
+          href="/my-courses"
+          action="Open my courses"
+        />
+      </div>
+      <QuietTable
+        title="Falling behind the longest"
+        quiet={quiet}
+        studentHref={(id) => `/my-students/${id}`}
+        seeAllHref="/my-students?status=gone_quiet&sort=last_active"
+      />
+    </>
   );
 }
 

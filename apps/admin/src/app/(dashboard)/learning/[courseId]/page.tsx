@@ -15,7 +15,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { AlertModal, ErrorEmptyState } from "@workspace/ui/lib";
+import { AlertModal } from "@workspace/ui/lib";
 import {
   useCreateLectureMutation,
   useCreateSectionMutation,
@@ -36,6 +36,7 @@ import { queryKeys } from "@/lib/react-query/query-keys";
 import { InlineForm } from "../_components/inline-form";
 import { SortableList } from "../_components/sortable-list";
 import { StatusPill } from "../_components/status-pill";
+import { LoadError } from "../_components/load-error";
 import { apiError, formatDuration, lectureState } from "../_components/utils";
 
 const LEARNING_URL =
@@ -311,7 +312,7 @@ export default function CourseBuilderPage() {
   };
 
   if (curriculum.isError)
-    return <ErrorEmptyState onRetry={curriculum.refetch} />;
+    return <LoadError error={curriculum.error} onRetry={curriculum.refetch} />;
 
   return (
     <div className="flex max-w-[960px] flex-col gap-6">
