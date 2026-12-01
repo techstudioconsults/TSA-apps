@@ -17,6 +17,7 @@ import {
 } from "@/services/students/students.queries";
 import { lagosToday, timeLabel } from "@/lib/class-time";
 import { useLiveClassesQuery } from "@/services/live-classes/live-classes.queries";
+import { useMarkingQueueQuery } from "@/services/assignments/assignments.queries";
 import {
   useTutorStudentsQuery,
   useTutorTodayQuery,
@@ -483,6 +484,16 @@ function TutorToday() {
     { status: "gone_quiet", sort: "last_active", page: 1, limit: 5 },
     hasCourses,
   );
+  const marking = useMarkingQueueQuery(hasCourses);
+  const toMark = marking.data ?? [];
+  const oldestDays = toMark[0]
+    ? Math.max(
+        0,
+        Math.floor(
+          (Date.now() - new Date(toMark[0].submittedAt).getTime()) / 86_400_000,
+        ),
+      )
+    : 0;
 
   if (today.isLoading)
     return (
@@ -516,6 +527,19 @@ function TutorToday() {
   return (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <Queue
+          title="Waiting to be marked"
+          value={marking.isLoading ? "…" : toMark.length}
+          tag="Marking"
+          tone="info"
+          text={
+            toMark.length
+              ? `The oldest has waited ${oldestDays === 0 ? "less than a day" : oldestDays === 1 ? "1 day" : `${oldestDays} days`}.`
+              : "Nothing waiting. Quizzes mark themselves."
+          }
+          href="/assignments?tab=marking"
+          action={toMark.length ? "Start marking" : "See assignments"}
+        />
         <Queue
           title="Falling behind"
           value={d.students.goneQuiet}

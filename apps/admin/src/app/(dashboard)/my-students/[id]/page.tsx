@@ -11,6 +11,7 @@ import { RoleGate } from "../../learning/_components/role-gate";
 import { StatusPill } from "../../learning/_components/status-pill";
 import { apiError, formatDate } from "../../learning/_components/utils";
 import { ProgressCard } from "../../students/_components/progress-card";
+import { StudentWork } from "../../students/_components/work-table";
 
 const card = "bg-background flex min-w-0 flex-col gap-3 rounded-lg border p-5";
 const secondaryBtn =
@@ -118,6 +119,7 @@ function TutorStudentView({ id }: { id: string }) {
             </p>
           </div>
         ))}
+        <StudentWork studentId={s.id} />
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BookOpen,
   CalendarRange,
+  ClipboardCheck,
   GraduationCap,
   Home,
   KeyRound,
@@ -66,6 +67,7 @@ export function staffMenu(role: {
           { name: "Course content", url: "/learning", icon: PlaySquare },
           { name: "Cohorts", url: "/classes", icon: GraduationCap },
           { name: "Live classes", url: "/live-classes", icon: CalendarRange },
+          { name: "Assignments", url: "/assignments", icon: ClipboardCheck },
           { name: "Course access", url: "/enrolments", icon: KeyRound },
         ],
       },
@@ -94,6 +96,7 @@ export function staffMenu(role: {
             also: ["/learning"],
           },
           { name: "My students", url: "/my-students", icon: Users },
+          { name: "Assignments", url: "/assignments", icon: ClipboardCheck },
           { name: "Live classes", url: "/live-classes", icon: CalendarRange },
         ],
       },

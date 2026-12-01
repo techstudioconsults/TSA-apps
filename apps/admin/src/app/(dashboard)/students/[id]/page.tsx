@@ -37,6 +37,7 @@ import {
   toDateInput,
 } from "../../learning/_components/utils";
 import { ProgressCard } from "../_components/progress-card";
+import { StudentWork } from "../_components/work-table";
 import { ResendLinkButton } from "../_components/resend-link-button";
 
 const card = "bg-background flex min-w-0 flex-col gap-3 rounded-lg border p-5";
@@ -540,6 +541,7 @@ function StudentView({ id }: { id: string }) {
               </Link>
             </section>
           )}
+          <StudentWork studentId={s.id} />
         </div>
 
         <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
