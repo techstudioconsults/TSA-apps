@@ -161,8 +161,7 @@ function TopBarActions() {
     },
   ];
 
-  const fallback = { label: "Create", href: "#", onClick: undefined };
-  const current = map.find((m) => m.match(pathname)) ?? fallback;
+  const current = map.find((m) => m.match(pathname));
 
   return (
     <div className="flex items-center gap-2 sm:gap-3 justify-end">
@@ -170,7 +169,7 @@ function TopBarActions() {
       <div className="hidden xl:block flex-1">
         <GlobalSearchInput disabled className="w-full bg-primary/10" />
       </div>
-      {pathname !== "/" && (
+      {current && (
         <CustomButton
           variant="primary"
           className="whitespace-nowrap px-3 py-1 text-xs sm:text-sm"

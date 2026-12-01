@@ -1,0 +1,155 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  BookOpen,
+  CalendarRange,
+  GraduationCap,
+  Home,
+  KeyRound,
+  Megaphone,
+  PlaySquare,
+  Sheet,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  useSidebar,
+} from "@workspace/ui/components";
+import { Logo } from "@workspace/ui/lib";
+import { cn } from "@workspace/ui/lib/utils";
+
+interface Item {
+  name: string;
+  url: string;
+  icon: LucideIcon;
+}
+
+interface Group {
+  label?: string;
+  items: Item[];
+}
+
+/** The menu for each kind of staff. Tutors only see what the API lets them open. */
+export function staffMenu(role: {
+  isAdmin: boolean;
+  isTutor: boolean;
+}): Group[] {
+  if (role.isAdmin) {
+    return [
+      { items: [{ name: "Today", url: "/", icon: Home }] },
+      {
+        label: "People",
+        items: [{ name: "Students", url: "/students", icon: Users }],
+      },
+      {
+        label: "Teaching",
+        items: [
+          { name: "Programmes", url: "/courses", icon: BookOpen },
+          { name: "Course content", url: "/learning", icon: PlaySquare },
+          { name: "Cohorts", url: "/classes", icon: GraduationCap },
+          { name: "Course access", url: "/enrolments", icon: KeyRound },
+        ],
+      },
+      {
+        label: "Marketing",
+        items: [
+          {
+            name: "Campaigns and leads",
+            url: "/market-cycle",
+            icon: Megaphone,
+          },
+          { name: "Sheets", url: "/sheets", icon: Sheet },
+        ],
+      },
+    ];
+  }
+  if (role.isTutor) {
+    return [
+      { items: [{ name: "Today", url: "/", icon: Home }] },
+      {
+        label: "Teaching",
+        items: [{ name: "Course content", url: "/learning", icon: PlaySquare }],
+      },
+    ];
+  }
+  // Role not known yet: show nothing that might be forbidden
+  return [{ items: [{ name: "Today", url: "/", icon: CalendarRange }] }];
+}
+
+function isCurrent(pathname: string, url: string) {
+  if (url === "/") return pathname === "/";
+  return pathname === url || pathname.startsWith(`${url}/`);
+}
+
+export function StaffSidebar({
+  groups,
+  className,
+}: {
+  groups: Group[];
+  className?: string;
+}) {
+  const pathname = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  return (
+    <Sidebar collapsible="icon" className={className}>
+      <SidebarHeader className="px-3 py-4">
+        {/* Logo is itself a link to Today */}
+        <Logo logo="/images/logo.png" />
+      </SidebarHeader>
+      <SidebarContent>
+        <nav aria-label="Main">
+          {groups.map((group, index) => (
+            <SidebarGroup key={group.label ?? index} className="py-1">
+              {group.label ? (
+                <SidebarGroupLabel className="text-xs font-semibold text-white/70">
+                  {group.label}
+                </SidebarGroupLabel>
+              ) : null}
+              <SidebarMenu className="gap-1">
+                {group.items.map((item) => {
+                  const current = isCurrent(pathname, item.url);
+                  const Icon = item.icon;
+                  return (
+                    <SidebarMenuItem key={item.url}>
+                      <SidebarMenuButton
+                        asChild
+                        className={cn(
+                          "h-11 px-3 text-[15px] text-white hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white",
+                          current &&
+                            "bg-mid-blue font-semibold text-white hover:bg-mid-blue",
+                        )}
+                      >
+                        <Link
+                          href={item.url}
+                          aria-current={current ? "page" : undefined}
+                          onClick={() => isMobile && setOpenMobile(false)}
+                        >
+                          <Icon className="size-5 shrink-0" aria-hidden />
+                          <span>{item.name}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))}
+        </nav>
+      </SidebarContent>
+      <SidebarRail />
+    </Sidebar>
+  );
+}

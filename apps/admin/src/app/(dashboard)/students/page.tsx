@@ -1,6 +1,7 @@
 "use client";
 
-import { KeyRound, Loader2, Search, UserPlus } from "lucide-react";
+import { Loader2, Search, UserPlus } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
@@ -23,15 +24,18 @@ import { ErrorEmptyState } from "@workspace/ui/lib";
 import { useCourseOptionsQuery } from "@/services/learning/learning.queries";
 import {
   useCreateStudentMutation,
-  useSendStudentPasswordLinkMutation,
+  useDashboardStudentsQuery,
   useStudentCohortsQuery,
-  useStudentsQuery,
 } from "@/services/students/students.queries";
 import type {
   NewStudent,
   PaymentMethod,
-  StudentRow,
+  PaymentState,
+  StudentSort,
+  StudentStatus,
 } from "@/services/students/students.types";
+import { lastSeen, PAYMENT, STATUS, STATUS_ORDER } from "@/lib/student-status";
+import { ResendLinkButton } from "./_components/resend-link-button";
 import { RoleGate } from "../learning/_components/role-gate";
 import { StatusPill } from "../learning/_components/status-pill";
 import { apiError, formatDate } from "../learning/_components/utils";
@@ -520,39 +524,6 @@ function AddStudentDialog({
   );
 }
 
-function ResendLinkButton({ student }: { student: StudentRow }) {
-  const send = useSendStudentPasswordLinkMutation();
-  const name = `${student.user.firstName} ${student.user.lastName}`.trim();
-  const label = student.user.passwordSet
-    ? "Email reset link"
-    : "Resend set-password link";
-  return (
-    <button
-      type="button"
-      disabled={send.isPending}
-      aria-label={`${label} to ${name}`}
-      onClick={async () => {
-        try {
-          const result = await send.mutateAsync(student.user.id);
-          toast.success(
-            `Link sent to ${student.user.email}. It works until ${formatDate(result.expiresAt)}.`,
-          );
-        } catch (err) {
-          toast.error(apiError(err));
-        }
-      }}
-      className="hover:bg-muted inline-flex h-9 items-center gap-2 rounded-md border px-3 text-xs font-semibold whitespace-nowrap disabled:opacity-50"
-    >
-      {send.isPending ? (
-        <Loader2 className="size-3.5 animate-spin" aria-hidden />
-      ) : (
-        <KeyRound className="size-3.5" aria-hidden />
-      )}
-      {send.isPending ? "Sending…" : label}
-    </button>
-  );
-}
-
 function StudentsView() {
   const router = useRouter();
   const pathname = usePathname();
@@ -560,13 +531,25 @@ function StudentsView() {
   const courseId = params.get("course") ?? "";
   const cohortId = params.get("cohort") ?? "";
   const q = params.get("q") ?? "";
+  const status = (params.get("status") ?? "") as StudentStatus | "";
+  const payment = (params.get("payment") ?? "") as PaymentState | "";
+  const sort = (params.get("sort") ?? "newest") as StudentSort;
   const page = Math.max(1, Number(params.get("page")) || 1);
 
   const [search, setSearch] = useState(q);
-  const [addOpen, setAddOpen] = useState(false);
+  // Today's "Add student" button links here with ?add=1
+  const [addOpen, setAddOpen] = useState(params.get("add") === "1");
   const courses = useCourseOptionsQuery();
   const cohorts = useStudentCohortsQuery(courseId);
-  const students = useStudentsQuery({ courseId, cohortId, search: q, page });
+  const students = useDashboardStudentsQuery({
+    q,
+    courseId,
+    cohortId,
+    status,
+    payment,
+    sort,
+    page,
+  });
 
   const setParams = (next: Record<string, string | null>) => {
     const sp = new URLSearchParams(params.toString());
@@ -594,7 +577,7 @@ function StudentsView() {
   const meta = students.data?.metadata;
   const total = meta?.total ?? 0;
   const pages = Math.max(1, meta?.totalPages ?? 1);
-  const filtered = Boolean(q || courseId || cohortId);
+  const filtered = Boolean(q || courseId || cohortId || status || payment);
 
   return (
     <div className="flex flex-col gap-6">
@@ -602,8 +585,8 @@ function StudentsView() {
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-2xl font-bold">Students</h1>
           <p className="text-muted-foreground text-sm">
-            Register paid students and see who has set up their learning
-            account.
+            Everyone on record: course access, payment and how far they&apos;ve
+            got. Open a student to see everything about them.
           </p>
         </div>
         <button
@@ -669,9 +652,67 @@ function StudentsView() {
             ))}
           </select>
         </div>
+        <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-48">
+          <label htmlFor="students-status" className="text-sm font-medium">
+            Status
+          </label>
+          <select
+            id="students-status"
+            value={status}
+            onChange={(e) =>
+              setParams({ status: e.target.value || null, page: null })
+            }
+            className={field}
+          >
+            <option value="">Any status</option>
+            {STATUS_ORDER.map((value) => (
+              <option key={value} value={value}>
+                {STATUS[value].label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-40">
+          <label htmlFor="students-payment" className="text-sm font-medium">
+            Payment
+          </label>
+          <select
+            id="students-payment"
+            value={payment}
+            onChange={(e) =>
+              setParams({ payment: e.target.value || null, page: null })
+            }
+            className={field}
+          >
+            <option value="">Any</option>
+            <option value="owed">Balance owed</option>
+            <option value="paid">Paid in full</option>
+            <option value="no_fee">No fee</option>
+          </select>
+        </div>
+        <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-44">
+          <label htmlFor="students-sort" className="text-sm font-medium">
+            Sort
+          </label>
+          <select
+            id="students-sort"
+            value={sort}
+            onChange={(e) =>
+              setParams({
+                sort: e.target.value === "newest" ? null : e.target.value,
+                page: null,
+              })
+            }
+            className={field}
+          >
+            <option value="newest">Newest first</option>
+            <option value="last_active">Quiet the longest</option>
+            <option value="name">Name</option>
+          </select>
+        </div>
         <div className="relative w-full min-w-0 sm:w-72">
           <label htmlFor="students-search" className="sr-only">
-            Search students by name or email
+            Search students by name, email or WhatsApp number
           </label>
           <Search
             className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
@@ -683,7 +724,7 @@ function StudentsView() {
             spellCheck={false}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name or email"
+            placeholder="Search name, email or WhatsApp"
             className={`${field} pl-9`}
           />
         </div>
@@ -710,15 +751,17 @@ function StudentsView() {
                     Student
                   </TableHead>
                   <TableHead className="text-muted-foreground">
-                    Cohort
+                    Course and cohort
                   </TableHead>
                   <TableHead className="text-muted-foreground">
                     Payment
                   </TableHead>
                   <TableHead className="text-muted-foreground">
-                    Learning account
+                    Progress
                   </TableHead>
-                  <TableHead className="text-muted-foreground">Added</TableHead>
+                  <TableHead className="text-muted-foreground">
+                    Status
+                  </TableHead>
                   <TableHead className="text-muted-foreground">
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -733,59 +776,97 @@ function StudentsView() {
                         </TableCell>
                       </TableRow>
                     ))
-                  : rows.map((student) => (
-                      <TableRow key={student.id}>
-                        <TableCell className="max-w-[260px]">
-                          <div className="truncate font-medium">
-                            {student.user.firstName} {student.user.lastName}
-                          </div>
-                          <div
-                            className="text-muted-foreground truncate text-xs"
-                            title={student.user.email}
-                          >
-                            {student.user.email}
-                          </div>
-                        </TableCell>
-                        <TableCell className="max-w-[240px] text-sm">
-                          <span className="line-clamp-2">
-                            {student.cohort.title}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-sm whitespace-nowrap tabular-nums">
-                          {student.cohort.fee === 0 ? (
-                            <span className="text-muted-foreground">
-                              No fee
+                  : rows.map((student) => {
+                      const name =
+                        `${student.user.firstName} ${student.user.lastName}`.trim();
+                      const st = STATUS[student.status];
+                      return (
+                        <TableRow key={student.id}>
+                          <TableCell className="max-w-[240px]">
+                            <Link
+                              href={`/students/${student.id}`}
+                              className="text-primary block truncate font-semibold hover:underline"
+                            >
+                              {name}
+                            </Link>
+                            <div
+                              className="text-muted-foreground truncate text-xs"
+                              title={student.user.email}
+                            >
+                              {student.user.email}
+                            </div>
+                          </TableCell>
+                          <TableCell className="max-w-[240px] text-sm">
+                            <span className="line-clamp-2">
+                              {student.access?.course.title ??
+                                "No course access"}
                             </span>
-                          ) : student.payment.hasCompletedPayment ? (
-                            <StatusPill tone="success">Paid in full</StatusPill>
-                          ) : (
-                            <>
-                              <div>
-                                {naira.format(student.payment.totalPaid)} paid
+                            <span className="text-muted-foreground line-clamp-1 text-xs">
+                              {student.cohort?.title ?? "No cohort"}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-sm whitespace-nowrap tabular-nums">
+                            {student.payment.state === "owed" ? (
+                              <>
+                                <StatusPill tone="danger">
+                                  {naira.format(student.payment.balance)} owed
+                                </StatusPill>
+                                <div className="text-muted-foreground mt-1 text-xs">
+                                  {naira.format(student.payment.paid)} paid
+                                </div>
+                              </>
+                            ) : (
+                              <StatusPill
+                                tone={PAYMENT[student.payment.state].tone}
+                              >
+                                {PAYMENT[student.payment.state].label}
+                              </StatusPill>
+                            )}
+                          </TableCell>
+                          <TableCell className="min-w-[140px] text-sm">
+                            {student.progress ? (
+                              <div className="flex flex-col gap-1">
+                                <div
+                                  role="progressbar"
+                                  aria-label={`Progress for ${name}`}
+                                  aria-valuenow={student.progress.percent}
+                                  aria-valuemin={0}
+                                  aria-valuemax={100}
+                                  className="bg-primary/10 h-1.5 w-28 rounded-full"
+                                >
+                                  <div
+                                    className="bg-primary h-1.5 rounded-full"
+                                    style={{
+                                      width: `${student.progress.percent}%`,
+                                    }}
+                                  />
+                                </div>
+                                <span className="text-muted-foreground text-xs tabular-nums">
+                                  {student.progress.completedLectures} of{" "}
+                                  {student.progress.totalLectures} lectures
+                                </span>
                               </div>
-                              <div className="text-muted-foreground text-xs">
-                                {naira.format(student.payment.balance)} left
-                              </div>
-                            </>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {student.user.passwordSet ? (
-                            <StatusPill tone="success">Password set</StatusPill>
-                          ) : (
-                            <StatusPill tone="neutral">
-                              Not set up yet
-                            </StatusPill>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-sm whitespace-nowrap">
-                          {formatDate(student.createdAt)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <ResendLinkButton student={student} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            <span title={st.hint}>
+                              <StatusPill tone={st.tone}>{st.label}</StatusPill>
+                            </span>
+                            <div className="text-muted-foreground mt-1 text-xs whitespace-nowrap">
+                              {student.status === "access_ending" ||
+                              student.status === "access_ended"
+                                ? `Ends ${formatDate(student.access?.expiresAt)}`
+                                : `Last active: ${lastSeen(student.lastActivityAt).toLowerCase()}`}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <ResendLinkButton student={student} />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                 {!students.isLoading && rows.length === 0 ? (
                   <TableRow>
                     <TableCell
@@ -804,6 +885,8 @@ function StudentsView() {
                                 q: null,
                                 course: null,
                                 cohort: null,
+                                status: null,
+                                payment: null,
                                 page: null,
                               });
                             }}
@@ -849,7 +932,13 @@ function StudentsView() {
         </div>
       )}
 
-      <AddStudentDialog open={addOpen} onOpenChange={setAddOpen} />
+      <AddStudentDialog
+        open={addOpen}
+        onOpenChange={(open) => {
+          setAddOpen(open);
+          if (!open && params.get("add")) setParams({ add: null });
+        }}
+      />
     </div>
   );
 }
