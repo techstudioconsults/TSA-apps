@@ -55,13 +55,16 @@ function SidebarProvider({
   className,
   style,
   children,
+  mobileBreakpoint,
   ...properties
 }: React.ComponentProps<"div"> & {
   defaultOpen?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // Below this width (px) the sidebar is a drawer. Defaults to 1440.
+  mobileBreakpoint?: number;
 }) {
-  const isMobile = useIsMobile();
+  const isMobile = useIsMobile(mobileBreakpoint);
   const [openMobile, setOpenMobile] = React.useState(false);
 
   // This is the internal state of the sidebar.

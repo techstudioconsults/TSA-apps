@@ -27,7 +27,8 @@ export default function DashboardLayout({
   const canManageEnrolments =
     role === "SUPER ADMIN" || role === "ADMINISTRATION";
   return (
-    <SidebarProvider>
+    // The staff console is designed from 1024px with the menu always shown
+    <SidebarProvider mobileBreakpoint={1024}>
       <StaffSidebar
         className="z-[999] bg-primary text-white"
         groups={staffMenu({
