@@ -7,10 +7,8 @@ import { ActiveTargetProvider } from "@/context/active-target";
 import { useCurrentUser } from "@/services/auth/auth.mutations";
 import { tokenManager } from "@/lib/http/token-manager";
 import { SidebarInset, SidebarProvider } from "@workspace/ui/components";
-import { Icons } from "@workspace/ui/icons";
-import { AppSidebar, Logo, Wrapper } from "@workspace/ui/lib";
-import { cn } from "@workspace/ui/lib/utils";
-import { Contact, GraduationCap, PlaySquare } from "lucide-react";
+import { Wrapper } from "@workspace/ui/lib";
+import { StaffSidebar, staffMenu } from "@/components/shared/staff-sidebar";
 
 export default function DashboardLayout({
   children,
@@ -28,37 +26,16 @@ export default function DashboardLayout({
   const role = currentUser?.data?.role;
   const canManageEnrolments =
     role === "SUPER ADMIN" || role === "ADMINISTRATION";
-  const canManageContent = canManageEnrolments || role === "TUTOR";
   return (
     <SidebarProvider>
-      <AppSidebar
-        className={cn("z-[999] bg-primary text-white")}
-        navMain={[]}
-        navSecondary={[
-          { name: "Dashboard", url: "/", icon: Icons.dashboard },
-          { name: "Courses", url: "/courses", icon: Icons.book },
-          { name: "Classes", url: "/classes", icon: Icons.users },
-          { name: "Sheets", url: "/sheets", icon: Icons.sheet },
-          { name: "Market Cycle", url: "/market-cycle", icon: Icons.megaphone },
-          ...(canManageContent
-            ? [{ name: "Course content", url: "/learning", icon: PlaySquare }]
-            : []),
-          ...(canManageEnrolments
-            ? [
-                { name: "Students", url: "/students", icon: Contact },
-                { name: "Enrolments", url: "/enrolments", icon: GraduationCap },
-              ]
-            : []),
-        ]}
-        teams={[
-          {
-            name: "Tech Studio Academy",
-            logo: <Logo logo="/images/logo.png" />,
-            plan: "techstudioacademy.com",
-          },
-        ]}
+      <StaffSidebar
+        className="z-[999] bg-primary text-white"
+        groups={staffMenu({
+          isAdmin: canManageEnrolments,
+          isTutor: role === "TUTOR",
+        })}
       />
-      <SidebarInset className="dark:bg-background bg-[#F8F8F9]">
+      <SidebarInset className="dark:bg-background min-w-0 bg-[#F8F8F9]">
         <ActiveTargetProvider>
           <TopBar
             adminName={`${currentUser?.data.lastName} ${currentUser?.data.firstName}`}
@@ -68,7 +45,7 @@ export default function DashboardLayout({
             isLoading={isLoading}
           />
           <Suspense fallback={<div>Loading dashboard...</div>}>
-            <Wrapper className="w-full !py-6 !px-4 2xl:min-w-[1440px] lg:!py-10 !my-0">
+            <Wrapper className="w-full min-w-0 !py-6 !px-4 2xl:min-w-[1440px] lg:!py-10 !my-0">
               {children}
             </Wrapper>
           </Suspense>
