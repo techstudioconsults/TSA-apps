@@ -1,189 +1,418 @@
 "use client";
 
-import { BookOpen, PlayCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  BookOpen,
+  ChevronRight,
+  MessageCircle,
+  PartyPopper,
+} from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 import { ErrorBlock, LoadingBlock } from "@/components/page-state";
 import { ProgressBar } from "@/components/progress-bar";
 import { SiteHeader } from "@/components/site-header";
-import { config } from "@/lib/config";
-import { formatDate, formatDuration, greeting } from "@/lib/format";
+import { WeekPlanList } from "@/components/week-list";
+import { formatWhatsApp, supportLink } from "@/lib/config";
+import { formatDate, greeting } from "@/lib/format";
 import { errorMessage } from "@/lib/http/http";
+import {
+  courseHref,
+  currentWeek,
+  doneCount,
+  nextLectureId,
+  splitWeekTitle,
+} from "@/lib/weeks";
 import { useCurrentUser } from "@/services/auth/auth.queries";
 import {
-  useContinueLearning,
-  useMyCourses,
+  useCourseOutline,
+  usePrimaryCourse,
 } from "@/services/learn/learn.queries";
 import type { MyCourse } from "@/services/learn/learn.types";
 
-function courseHref(course: MyCourse["course"]) {
-  return `/courses/${course.slug ?? course.id}`;
+const card =
+  "border-line rounded-[10px] border bg-white shadow-[0_1px_2px_rgba(11,27,51,0.08)]";
+
+function renewLink(course: MyCourse["course"]) {
+  return supportLink(
+    `Hello Tech Studio Academy, I'd like to renew my access to ${course.title}.`,
+  );
 }
 
-function ContinueCard() {
-  const { data, isLoading } = useContinueLearning();
-  if (isLoading || !data) return null;
-  const href = `/lectures/${data.lecture.id}`;
-  const where =
-    data.lecture.type === "video" && data.lastPositionSeconds > 0
-      ? `You stopped at ${formatDuration(data.lastPositionSeconds)}`
-      : data.completed
-        ? "Next up"
-        : "Pick up where you left off";
+function HelpCard() {
   return (
     <section
-      aria-labelledby="continue-heading"
-      className="bg-navy flex flex-wrap items-center gap-6 rounded-2xl p-6 text-[#f2f5fa] sm:p-8"
+      aria-labelledby="help-heading"
+      className={`${card} flex flex-col gap-1 px-5 py-4`}
     >
-      <div className="flex min-w-[240px] flex-1 flex-col gap-2">
-        <h2
-          id="continue-heading"
-          className="text-on-navy-muted m-0 text-[13px] font-semibold tracking-[0.04em] uppercase"
-        >
-          Continue learning
-        </h2>
-        <p className="font-display m-0 text-[22px] leading-[28px] font-bold">
-          {data.lecture.title}
-        </p>
-        <p className="text-on-navy-muted m-0 text-[15px]">
-          {data.course.title} · {where}
-        </p>
-      </div>
-      <Link
-        href={href}
-        className="bg-action-on-navy text-navy flex h-12 items-center gap-2 rounded-[10px] px-5 text-[15px] font-semibold no-underline"
+      <h2
+        id="help-heading"
+        className="font-display m-0 text-base font-semibold"
       >
-        <PlayCircle className="size-5" strokeWidth={1.5} aria-hidden />
-        Resume
+        Need help?
+      </h2>
+      <a
+        href={supportLink(
+          "Hello Tech Studio Academy, I need help with the learning site.",
+        )}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-action flex min-h-11 items-center gap-2 text-[15px] font-semibold no-underline"
+      >
+        <MessageCircle className="size-5" strokeWidth={1.5} aria-hidden />
+        Message us on WhatsApp
+        <span className="sr-only">
+          {" "}
+          on {formatWhatsApp()} (opens in a new tab)
+        </span>
+      </a>
+    </section>
+  );
+}
+
+function OtherCourses({ courses }: { courses: MyCourse[] }) {
+  if (!courses.length) return null;
+  return (
+    <section
+      aria-labelledby="other-heading"
+      className={`${card} overflow-hidden`}
+    >
+      <h2
+        id="other-heading"
+        className="font-display m-0 px-5 pt-4 pb-2 text-base font-semibold"
+      >
+        Your other courses
+      </h2>
+      <ul className="m-0 list-none p-0">
+        {courses.map((item) => (
+          <li key={item.enrolmentId} className="border-line-soft border-t">
+            <Link
+              href={courseHref(item.course)}
+              className="text-ink hover:bg-surface-sunken flex min-h-14 items-center gap-3 px-5 py-3 no-underline"
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-[15px] font-semibold [overflow-wrap:anywhere]">
+                  {item.course.title}
+                </span>
+                <span className="text-ink-muted text-[13px]">
+                  {item.active
+                    ? `${item.progress.completedLectures} of ${item.progress.totalLectures} lectures done`
+                    : `Access ended ${formatDate(item.expiresAt)}`}
+                </span>
+              </span>
+              <ChevronRight
+                className="text-ink-muted size-5 shrink-0"
+                strokeWidth={1.5}
+                aria-hidden
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ProgrammeCard({ item }: { item: MyCourse }) {
+  return (
+    <section
+      aria-labelledby="programme-heading"
+      className={`${card} flex flex-col gap-3 px-5 py-4`}
+    >
+      <h2
+        id="programme-heading"
+        className="font-display m-0 text-base leading-6 font-semibold [overflow-wrap:anywhere]"
+      >
+        {item.course.title}
+      </h2>
+      <ProgressBar
+        value={item.progress.percent}
+        label={`${item.course.title} progress`}
+      />
+      <p className="text-ink-muted m-0 text-[13px] leading-[18px]">
+        {item.progress.completedLectures} of {item.progress.totalLectures}{" "}
+        lectures done ·{" "}
+        {item.active
+          ? item.expiresAt
+            ? `access until ${formatDate(item.expiresAt)}`
+            : "access has no end date"
+          : `access ended ${formatDate(item.expiresAt)}`}
+      </p>
+      <Link
+        href={courseHref(item.course)}
+        className="text-action flex min-h-11 w-fit items-center text-[15px] font-semibold no-underline"
+      >
+        See all weeks
       </Link>
     </section>
   );
 }
 
-function CourseCard({ item }: { item: MyCourse }) {
-  const { course, progress, active, expiresAt, completedAt } = item;
-  const started = progress.completedLectures > 0;
-  return (
-    <li className="border-line flex flex-col gap-4 rounded-2xl border bg-white p-6">
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="font-display m-0 text-[19px] leading-[26px] font-bold">
-          {course.title}
-        </h3>
-        {completedAt ? (
-          <span className="bg-ok-soft text-ok shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold">
-            Completed
-          </span>
-        ) : !active ? (
-          <span className="bg-caution-soft text-caution shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold">
-            Access ended
-          </span>
-        ) : null}
-      </div>
-      <div className="flex flex-col gap-2">
-        <ProgressBar
-          value={progress.percent}
-          label={`${course.title} progress`}
+function ThisWeek({ item, others }: { item: MyCourse; others: MyCourse[] }) {
+  const slug = item.course.slug ?? item.course.id;
+  const outline = useCourseOutline(slug);
+
+  if (outline.isLoading) return <LoadingBlock label="Loading this week" />;
+  if (outline.isError || !outline.data)
+    return (
+      <ErrorBlock
+        message={errorMessage(outline.error, "We couldn't load this week.")}
+        onRetry={() => outline.refetch()}
+      />
+    );
+
+  const data = outline.data;
+  const week = currentWeek(data);
+  if (!week) {
+    return (
+      <div className={`${card} flex flex-col items-start gap-3 p-6`}>
+        <BookOpen
+          className="text-ink-muted size-6"
+          strokeWidth={1.5}
+          aria-hidden
         />
-        <p className="text-ink-muted m-0 text-[13px]">
-          {progress.completedLectures} of {progress.totalLectures} lectures done
-          · {progress.percent}%
+        <p className="m-0 text-[15px] leading-6">
+          The lectures for {item.course.title} aren&apos;t ready yet. Check back
+          soon.
         </p>
       </div>
-      {active ? (
-        <>
-          {expiresAt ? (
-            <p className="text-ink-muted m-0 text-[13px]">
-              Access until {formatDate(expiresAt)}
+    );
+  }
+
+  const nextId = nextLectureId(data, week.section);
+  const finishedCourse =
+    data.progress.totalLectures > 0 &&
+    data.progress.completedLectures >= data.progress.totalLectures;
+  const done = doneCount(week.section);
+  const total = week.section.lectures.length;
+  const weekPercent = total ? Math.round((done / total) * 100) : 0;
+  const { week: weekTitle } = splitWeekTitle(week.section.title);
+  const following = data.sections[week.number] ?? null;
+
+  return (
+    <div className="flex flex-wrap items-start gap-6">
+      <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <p className="text-ink-muted m-0 text-[13px] leading-[18px] font-medium [overflow-wrap:anywhere]">
+              {item.course.title} · week {week.number} of {data.sections.length}
             </p>
-          ) : null}
-          <Link
-            href={courseHref(course)}
-            className="border-line text-ink mt-auto flex h-11 items-center justify-center rounded-[10px] border text-[15px] font-semibold no-underline"
-          >
-            {started ? "Open course" : "Start course"}
-          </Link>
-        </>
-      ) : (
-        <>
-          <p className="text-ink-muted m-0 text-[13px] leading-5">
-            Your access ended {formatDate(expiresAt)}. Your progress is saved
-            and comes back when access is renewed.
+            <h1 className="font-display m-0 text-[28px] leading-[34px] font-bold tracking-[-0.01em] text-balance [overflow-wrap:anywhere]">
+              {weekTitle}
+            </h1>
+          </div>
+          <div className="max-w-[480px]">
+            <ProgressBar value={weekPercent} label="This week's progress" />
+          </div>
+          <p className="text-ink-muted m-0 text-[13px]">
+            {done} of {total} {total === 1 ? "lecture" : "lectures"} done this
+            week
           </p>
-          <a
-            href={config.supportUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="border-line text-ink mt-auto flex h-11 items-center justify-center rounded-[10px] border text-[15px] font-semibold no-underline"
+        </div>
+
+        {finishedCourse ? (
+          <div
+            className="bg-ok-soft text-ok flex items-start gap-3 rounded-[10px] p-4"
+            role="status"
           >
-            Ask about renewing
-          </a>
-        </>
-      )}
-    </li>
+            <PartyPopper
+              className="size-5 shrink-0"
+              strokeWidth={1.5}
+              aria-hidden
+            />
+            <p className="text-ink m-0 text-[15px] leading-6">
+              You&apos;ve watched every lecture in {item.course.title}. You can
+              rewatch any of them from the Course page.
+            </p>
+          </div>
+        ) : null}
+
+        <section
+          aria-label={`Week ${week.number} lectures`}
+          className={`${card} overflow-hidden`}
+        >
+          <WeekPlanList lectures={week.section.lectures} nextId={nextId} />
+        </section>
+      </div>
+
+      <aside
+        className="flex min-w-0 flex-[1_1_320px] flex-col gap-4"
+        aria-label="Your programme"
+      >
+        <ProgrammeCard item={item} />
+        {following ? (
+          <Link
+            href={`${courseHref(item.course)}#week-${following.id}`}
+            className={`${card} text-ink flex items-center gap-3 px-5 py-4 no-underline`}
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-ink-muted text-[13px]">
+                Next · week {week.number + 1}
+              </span>
+              <span className="text-[15px] leading-[22px] font-semibold [overflow-wrap:anywhere]">
+                {splitWeekTitle(following.title).week}
+              </span>
+              <span className="text-ink-muted text-[13px]">
+                {following.lectures.length}{" "}
+                {following.lectures.length === 1 ? "lecture" : "lectures"}
+              </span>
+            </span>
+            <ChevronRight
+              className="text-ink-muted size-5 shrink-0"
+              strokeWidth={1.5}
+              aria-hidden
+            />
+          </Link>
+        ) : null}
+        <OtherCourses courses={others} />
+        <HelpCard />
+      </aside>
+    </div>
   );
 }
 
-export default function MyCoursesPage() {
+function AccessEnded({
+  item,
+  others,
+  firstName,
+}: {
+  item: MyCourse;
+  others: MyCourse[];
+  firstName?: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-start gap-6">
+      <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
+        <h1 className="font-display m-0 text-[28px] leading-[34px] font-bold">
+          {greeting()}
+          {firstName ? `, ${firstName}` : ""}
+        </h1>
+        <section
+          aria-labelledby="ended-heading"
+          className="bg-caution-soft border-caution flex flex-col gap-4 rounded-[10px] border p-5"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle
+              className="text-caution size-5 shrink-0"
+              strokeWidth={1.5}
+              aria-hidden
+            />
+            <div className="flex flex-col gap-1">
+              <h2
+                id="ended-heading"
+                className="font-display text-ink m-0 text-base font-semibold"
+              >
+                Your access to {item.course.title} ended on{" "}
+                {formatDate(item.expiresAt)}
+              </h2>
+              <p className="text-ink m-0 text-[15px] leading-6">
+                Your progress is saved and comes back when your access is
+                renewed.
+              </p>
+            </div>
+          </div>
+          <a
+            href={renewLink(item.course)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-action hover:bg-action-hover flex h-12 items-center justify-center gap-2 rounded-[10px] px-5 text-[15px] font-semibold text-white no-underline sm:w-fit"
+          >
+            <MessageCircle className="size-5" strokeWidth={1.5} aria-hidden />
+            Ask about renewing on WhatsApp
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </section>
+      </div>
+      <aside
+        className="flex min-w-0 flex-[1_1_320px] flex-col gap-4"
+        aria-label="Your programme"
+      >
+        <ProgrammeCard item={item} />
+        <OtherCourses courses={others} />
+        <HelpCard />
+      </aside>
+    </div>
+  );
+}
+
+export default function HomePage() {
+  const router = useRouter();
   const { data: user } = useCurrentUser();
-  const courses = useMyCourses();
+  const courses = usePrimaryCourse();
+  const primary = courses.primary;
+  const askStart = Boolean(primary?.active && primary.needsStartChoice);
+
+  // Imported students pick their starting week once, before anything else
+  useEffect(() => {
+    if (askStart && primary)
+      router.replace(`/start/${primary.course.slug ?? primary.course.id}`);
+  }, [askStart, primary, router]);
+
+  const others = (courses.data ?? []).filter(
+    (item) => item.enrolmentId !== primary?.enrolmentId,
+  );
 
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
-        <h1 className="font-display m-0 text-[28px] leading-[34px] font-bold">
-          {greeting()}
-          {user ? `, ${user.firstName}` : ""}
-        </h1>
-        <ContinueCard />
-        <section
-          aria-labelledby="courses-heading"
-          className="flex flex-col gap-4"
-        >
-          <h2
-            id="courses-heading"
-            className="font-display m-0 text-[20px] font-bold"
-          >
-            My courses
-          </h2>
-          {courses.isLoading ? (
-            <LoadingBlock label="Loading your courses" />
-          ) : courses.isError ? (
-            <ErrorBlock
-              message={errorMessage(
-                courses.error,
-                "We couldn't load your courses.",
-              )}
-              onRetry={() => courses.refetch()}
-            />
-          ) : !courses.data?.length ? (
-            <div className="border-line flex flex-col items-start gap-3 rounded-2xl border bg-white p-6">
+      <main
+        id="main"
+        className="mx-auto flex max-w-[1240px] flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8"
+      >
+        {courses.isLoading || askStart ? (
+          <LoadingBlock label="Loading your course" />
+        ) : courses.isError ? (
+          <ErrorBlock
+            message={errorMessage(
+              courses.error,
+              "We couldn't load your courses.",
+            )}
+            onRetry={() => courses.refetch()}
+          />
+        ) : !primary ? (
+          <>
+            <h1 className="font-display m-0 text-[28px] leading-[34px] font-bold">
+              {greeting()}
+              {user ? `, ${user.firstName}` : ""}
+            </h1>
+            <div className={`${card} flex flex-col items-start gap-3 p-6`}>
               <BookOpen
                 className="text-ink-muted size-6"
                 strokeWidth={1.5}
                 aria-hidden
               />
               <p className="m-0 text-[15px] leading-6">
-                You aren&apos;t enrolled in a course yet. If you&apos;ve paid,
-                it can take a few hours to appear.
+                You aren&apos;t enrolled in a course yet. If you&apos;ve just
+                paid, it can take a few hours to appear.
               </p>
               <a
-                href={config.supportUrl}
+                href={supportLink(
+                  "Hello Tech Studio Academy, I paid but I can't see my course on the learning site.",
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-action text-[15px] font-semibold"
+                className="text-action flex min-h-11 items-center gap-2 text-[15px] font-semibold no-underline"
               >
-                Contact the TSA team
+                <MessageCircle
+                  className="size-5"
+                  strokeWidth={1.5}
+                  aria-hidden
+                />{" "}
+                Message us on WhatsApp
               </a>
             </div>
-          ) : (
-            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4 p-0">
-              {courses.data.map((item) => (
-                <CourseCard key={item.enrolmentId} item={item} />
-              ))}
-            </ul>
-          )}
-        </section>
+          </>
+        ) : primary.active ? (
+          <ThisWeek item={primary} others={others} />
+        ) : (
+          <AccessEnded
+            item={primary}
+            others={others}
+            firstName={user?.firstName}
+          />
+        )}
       </main>
     </>
   );

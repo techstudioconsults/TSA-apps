@@ -1,4 +1,4 @@
-import { CheckCircle2, FileText, Lock, PlayCircle } from "lucide-react";
+import { CheckCircle2, Circle, FileText, Lock } from "lucide-react";
 
 export function LectureIcon({
   type,
@@ -25,17 +25,18 @@ export function LectureIcon({
         aria-label="Done"
       />
     );
+  // Not started yet: quiet, so the current lecture and finished ones stand out
   return type === "video" ? (
-    <PlayCircle
-      className="text-action size-5 shrink-0"
+    <Circle
+      className="text-line-strong size-5 shrink-0"
       strokeWidth={1.5}
-      aria-label="Video"
+      aria-label="Video, not started"
     />
   ) : (
     <FileText
-      className="text-action size-5 shrink-0"
+      className="text-line-strong size-5 shrink-0"
       strokeWidth={1.5}
-      aria-label="Reading"
+      aria-label="Reading, not started"
     />
   );
 }

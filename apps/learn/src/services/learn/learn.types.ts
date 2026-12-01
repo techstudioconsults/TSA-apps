@@ -12,11 +12,16 @@ export interface CourseRef {
   slug: string | null;
 }
 
+export type EnrolmentSource = "cohort" | "manual" | "import";
+
 export interface MyCourse {
   enrolmentId: string;
   active: boolean;
   expiresAt: string | null;
   completedAt: string | null;
+  source?: EnrolmentSource;
+  /** Imported student who hasn't picked a start week or opened a lecture yet */
+  needsStartChoice?: boolean;
   course: CourseRef & { about: string };
   progress: {
     completedLectures: number;
@@ -37,6 +42,14 @@ export interface OutlineLecture {
   lastPositionSeconds: number;
 }
 
+export interface OutlineSection {
+  id: string;
+  title: string;
+  lectures: OutlineLecture[];
+  /** Before the week the student chose to start at but still unfinished (e.g. a lecture added later) */
+  skipped?: boolean;
+}
+
 export interface CourseOutline {
   course: CourseRef & { about: string };
   enrolment: {
@@ -44,13 +57,21 @@ export interface CourseOutline {
     active: boolean;
     expiresAt: string | null;
     completedAt: string | null;
+    source?: EnrolmentSource;
+    startSectionId?: string | null;
+    needsStartChoice?: boolean;
   } | null;
   progress: {
     completedLectures: number;
     totalLectures: number;
     percent: number;
+    lastActivityAt?: string | null;
   };
-  sections: { id: string; title: string; lectures: OutlineLecture[] }[];
+  /** The week the student is on now */
+  currentSectionId?: string | null;
+  /** The lecture to resume or start next; null when everything is done */
+  nextLectureId?: string | null;
+  sections: OutlineSection[];
 }
 
 export interface LectureDetail {
@@ -76,7 +97,13 @@ export interface LectureDetail {
 
 export interface ContinueLearning {
   course: CourseRef;
-  lecture: { id: string; title: string; type: LectureType };
+  section?: { id: string; title: string };
+  lecture: {
+    id: string;
+    title: string;
+    type: LectureType;
+    durationSeconds?: number;
+  };
   lastPositionSeconds: number;
   completed: boolean;
 }
