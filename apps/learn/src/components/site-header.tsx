@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  CalendarDays,
   ChevronDown,
   Home,
   LogOut,
@@ -38,6 +39,12 @@ function useSections() {
         pathname.startsWith("/courses") ||
         pathname.startsWith("/lectures") ||
         pathname.startsWith("/start"),
+    },
+    {
+      label: "Schedule",
+      href: "/schedule",
+      icon: CalendarDays,
+      current: pathname === "/schedule",
     },
   ];
 }

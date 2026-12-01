@@ -1,6 +1,7 @@
 import { config } from "@/lib/config";
 import { http, unwrap } from "@/lib/http/http";
 import { tokenManager } from "@/lib/http/token-manager";
+import type { Schedule } from "@/lib/schedule";
 import type {
   ContinueLearning,
   CourseOutline,
@@ -24,6 +25,9 @@ export const learnService = {
         sectionId,
       }),
     ),
+
+  /** The student's live classes: four weeks back to six ahead. */
+  schedule: () => unwrap<Schedule>(http.get("/learn/schedule")),
 
   continueLearning: () =>
     unwrap<ContinueLearning | null>(http.get("/learn/continue")),
