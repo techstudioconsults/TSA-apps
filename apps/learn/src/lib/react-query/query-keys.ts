@@ -4,4 +4,5 @@ export const queryKeys = {
   outline: (idOrSlug: string) => ["learn", "outline", idOrSlug] as const,
   lecture: (id: string) => ["learn", "lecture", id] as const,
   continue: ["learn", "continue"] as const,
+  schedule: ["learn", "schedule"] as const,
 };

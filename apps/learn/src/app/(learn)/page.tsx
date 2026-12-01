@@ -29,7 +29,10 @@ import { useCurrentUser } from "@/services/auth/auth.queries";
 import {
   useCourseOutline,
   usePrimaryCourse,
+  useSchedule,
 } from "@/services/learn/learn.queries";
+import { LiveClassItem } from "@/components/live-class";
+import { addDays, groupSchedule, isLive } from "@/lib/schedule";
 import type { MyCourse } from "@/services/learn/learn.types";
 
 const card =
@@ -150,6 +153,41 @@ function ProgrammeCard({ item }: { item: MyCourse }) {
   );
 }
 
+/** The next live class, if one is coming up in the next seven days. Nothing otherwise. */
+function NextClass() {
+  const schedule = useSchedule();
+  if (!schedule.data) return null;
+  const { next } = groupSchedule(schedule.data.classes, schedule.data.today);
+  if (!next || next.date > addDays(schedule.data.today, 7)) return null;
+  const live = isLive(next);
+  return (
+    <section
+      aria-labelledby="next-class-heading"
+      className={`${card} overflow-hidden`}
+    >
+      <div className="flex items-baseline justify-between gap-2 px-4 pt-3">
+        <h2
+          id="next-class-heading"
+          className="font-display m-0 text-base font-semibold"
+        >
+          {live
+            ? "Live class on now"
+            : next.date === schedule.data.today
+              ? "Live class today"
+              : "Next live class"}
+        </h2>
+        <Link
+          href="/schedule"
+          className="text-action flex min-h-11 items-center text-[13px] font-semibold no-underline"
+        >
+          Full schedule
+        </Link>
+      </div>
+      <LiveClassItem item={next} showDay={next.date !== schedule.data.today} />
+    </section>
+  );
+}
+
 function ThisWeek({ item, others }: { item: MyCourse; others: MyCourse[] }) {
   const slug = item.course.slug ?? item.course.id;
   const outline = useCourseOutline(slug);
@@ -228,6 +266,8 @@ function ThisWeek({ item, others }: { item: MyCourse; others: MyCourse[] }) {
             </p>
           </div>
         ) : null}
+
+        <NextClass />
 
         <section
           aria-label={`Week ${week.number} lectures`}

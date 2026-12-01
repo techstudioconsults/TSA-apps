@@ -40,6 +40,15 @@ export function useChooseStart(idOrSlug: string) {
   });
 }
 
+export function useSchedule() {
+  return useQuery({
+    queryKey: queryKeys.schedule,
+    queryFn: learnService.schedule,
+    // Keeps "next class" and "on now" current while a page stays open
+    refetchInterval: 5 * 60_000,
+  });
+}
+
 export function useContinueLearning() {
   return useQuery({
     queryKey: queryKeys.continue,
