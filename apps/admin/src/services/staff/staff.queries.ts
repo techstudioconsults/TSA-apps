@@ -8,8 +8,10 @@ import type { NewStaff } from "./staff.types";
 const { useServiceQuery, useServiceMutation } =
   createServiceHooks(staffService);
 
-export function useStaffQuery() {
-  return useServiceQuery(queryKeys.staff.list, (service) => service.list());
+export function useStaffQuery(enabled = true) {
+  return useServiceQuery(queryKeys.staff.list, (service) => service.list(), {
+    enabled,
+  });
 }
 
 export function useAddStaffMutation() {
