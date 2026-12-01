@@ -3,6 +3,7 @@
 import {
   BookOpen,
   CalendarDays,
+  ClipboardList,
   ChevronDown,
   Home,
   LogOut,
@@ -39,6 +40,12 @@ function useSections() {
         pathname.startsWith("/courses") ||
         pathname.startsWith("/lectures") ||
         pathname.startsWith("/start"),
+    },
+    {
+      label: "Assignments",
+      href: "/assignments",
+      icon: ClipboardList,
+      current: pathname.startsWith("/assignments"),
     },
     {
       label: "Schedule",

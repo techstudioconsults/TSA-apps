@@ -3,6 +3,19 @@ import { http, unwrap } from "@/lib/http/http";
 import { tokenManager } from "@/lib/http/token-manager";
 import type { Schedule } from "@/lib/schedule";
 import type {
+  CertificateStatus,
+  VerifiedCertificate,
+  WorkDetail,
+  WorkItem,
+} from "@/lib/work";
+
+export interface WorkPayload {
+  link?: string | null;
+  text?: string | null;
+  note?: string | null;
+  answers?: (number | null)[];
+}
+import type {
   ContinueLearning,
   CourseOutline,
   LectureDetail,
@@ -24,6 +37,31 @@ export const learnService = {
       http.put(`/learn/courses/${encodeURIComponent(idOrSlug)}/start`, {
         sectionId,
       }),
+    ),
+
+  assignments: () => unwrap<WorkItem[]>(http.get("/learn/assignments")),
+
+  assignment: (id: string) =>
+    unwrap<WorkDetail>(
+      http.get(`/learn/assignments/${encodeURIComponent(id)}`),
+    ),
+
+  saveWork: (id: string, body: WorkPayload) =>
+    unwrap<WorkDetail>(
+      http.put(`/learn/assignments/${encodeURIComponent(id)}/draft`, body),
+    ),
+
+  submitWork: (id: string, body: WorkPayload) =>
+    unwrap<WorkDetail>(
+      http.post(`/learn/assignments/${encodeURIComponent(id)}/submit`, body),
+    ),
+
+  certificates: () =>
+    unwrap<CertificateStatus[]>(http.get("/learn/certificates")),
+
+  verifyCertificate: (code: string) =>
+    unwrap<VerifiedCertificate>(
+      http.get(`/certificates/verify/${encodeURIComponent(code)}`),
     ),
 
   /** The student's live classes: four weeks back to six ahead. */
