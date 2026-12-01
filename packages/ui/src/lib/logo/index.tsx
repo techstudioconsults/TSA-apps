@@ -9,6 +9,8 @@ type LogoProperties = {
   width?: number;
   height?: number;
   className?: string;
+  // What a screen reader says for the logo (it is also the home link's name)
+  alt?: string;
 };
 
 export const Logo: FC<LogoProperties> = ({
@@ -16,13 +18,14 @@ export const Logo: FC<LogoProperties> = ({
   width = 89,
   height = 60,
   className,
+  alt = "Logo",
 }) => {
   return (
     <Link href="/" data-testid="logo" className="">
       {logo ? (
         <Image
           src={logo}
-          alt="Logo"
+          alt={alt}
           width={width}
           height={height}
           className={className}

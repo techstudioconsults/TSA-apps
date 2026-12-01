@@ -122,7 +122,12 @@ export function StaffSidebar({
     <Sidebar collapsible="icon" className={className}>
       <SidebarHeader className="px-3 py-4">
         {/* Logo is itself a link to Today */}
-        <Logo logo="/images/logo.png" />
+        <Logo
+          logo="/images/logo-white.png"
+          width={120}
+          height={37}
+          alt="Tech Studio Academy, Today"
+        />
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label="Main">
