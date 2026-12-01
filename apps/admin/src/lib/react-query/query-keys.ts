@@ -61,5 +61,11 @@ export const queryKeys = {
       ["learning", "cohort-options", courseId] as const,
   },
 
+  students: {
+    all: ["students"] as const,
+    list: (filters: object) => ["students", "list", filters] as const,
+    cohorts: (courseId: string) => ["students", "cohorts", courseId] as const,
+  },
+
   // Add other domains as needed
 };

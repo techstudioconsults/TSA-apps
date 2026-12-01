@@ -10,7 +10,7 @@ import { SidebarInset, SidebarProvider } from "@workspace/ui/components";
 import { Icons } from "@workspace/ui/icons";
 import { AppSidebar, Logo, Wrapper } from "@workspace/ui/lib";
 import { cn } from "@workspace/ui/lib/utils";
-import { GraduationCap, PlaySquare } from "lucide-react";
+import { Contact, GraduationCap, PlaySquare } from "lucide-react";
 
 export default function DashboardLayout({
   children,
@@ -44,7 +44,10 @@ export default function DashboardLayout({
             ? [{ name: "Course content", url: "/learning", icon: PlaySquare }]
             : []),
           ...(canManageEnrolments
-            ? [{ name: "Enrolments", url: "/enrolments", icon: GraduationCap }]
+            ? [
+                { name: "Students", url: "/students", icon: Contact },
+                { name: "Enrolments", url: "/enrolments", icon: GraduationCap },
+              ]
             : []),
         ]}
         teams={[
