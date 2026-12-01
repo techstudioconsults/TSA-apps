@@ -65,6 +65,7 @@ export function staffMenu(role: {
           { name: "Programmes", url: "/courses", icon: BookOpen },
           { name: "Course content", url: "/learning", icon: PlaySquare },
           { name: "Cohorts", url: "/classes", icon: GraduationCap },
+          { name: "Live classes", url: "/live-classes", icon: CalendarRange },
           { name: "Course access", url: "/enrolments", icon: KeyRound },
         ],
       },
@@ -93,6 +94,7 @@ export function staffMenu(role: {
             also: ["/learning"],
           },
           { name: "My students", url: "/my-students", icon: Users },
+          { name: "Live classes", url: "/live-classes", icon: CalendarRange },
         ],
       },
     ];

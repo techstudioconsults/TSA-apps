@@ -70,6 +70,12 @@ export const queryKeys = {
     today: ["students", "today"] as const,
   },
 
+  liveClasses: {
+    all: ["live-classes"] as const,
+    range: (range: object) => ["live-classes", "range", range] as const,
+    cohorts: ["live-classes", "cohorts"] as const,
+  },
+
   staff: {
     all: ["staff"] as const,
     list: ["staff", "list"] as const,

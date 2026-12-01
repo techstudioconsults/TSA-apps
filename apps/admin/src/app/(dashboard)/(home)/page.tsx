@@ -15,12 +15,15 @@ import {
   useDashboardStudentsQuery,
   useTodayQuery,
 } from "@/services/students/students.queries";
+import { lagosToday, timeLabel } from "@/lib/class-time";
+import { useLiveClassesQuery } from "@/services/live-classes/live-classes.queries";
 import {
   useTutorStudentsQuery,
   useTutorTodayQuery,
 } from "@/services/teaching/teaching.queries";
 import { lastSeen, naira, whatsAppLink } from "@/lib/student-status";
 import { useStaffRole } from "../learning/_components/use-staff-role";
+import { Venue } from "../live-classes/_components/venue";
 import { StatusPill, type PillTone } from "../learning/_components/status-pill";
 
 const card = "bg-background flex flex-col rounded-lg border p-5";
@@ -373,8 +376,86 @@ function AdminToday() {
         </section>
       </div>
 
+      <ClassesToday title="Live classes today" showTutor />
       <QuietList />
     </>
+  );
+}
+
+/** Today's live classes (tutors: theirs), soonest first. */
+function ClassesToday({
+  title,
+  showTutor = false,
+}: {
+  title: string;
+  showTutor?: boolean;
+}) {
+  const today = lagosToday();
+  const classes = useLiveClassesQuery({ from: today, to: today });
+  const items = classes.data?.classes ?? [];
+  return (
+    <section
+      aria-labelledby="classes-today-heading"
+      className="flex flex-col gap-3"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="classes-today-heading" className="text-lg font-semibold">
+          {title}
+        </h2>
+        <Link
+          href="/live-classes"
+          className="text-primary text-sm font-semibold hover:underline"
+        >
+          All classes
+        </Link>
+      </div>
+      <div className="bg-background rounded-lg border">
+        {classes.isError ? (
+          <ErrorEmptyState onRetry={classes.refetch} />
+        ) : classes.isLoading ? (
+          <div
+            role="status"
+            aria-label="Loading today's classes"
+            className="p-4"
+          >
+            <div className="bg-muted h-5 animate-pulse rounded" />
+          </div>
+        ) : items.length === 0 ? (
+          <p className="text-muted-foreground px-4 py-6 text-sm">
+            No live classes today.
+          </p>
+        ) : (
+          <ul className="m-0 list-none p-0">
+            {items.map((c) => (
+              <li
+                key={c.id}
+                className="flex flex-wrap items-start gap-x-6 gap-y-1 border-t px-4 py-3 first:border-t-0"
+              >
+                <span className="w-24 shrink-0 font-semibold tabular-nums">
+                  {timeLabel(c.time)} WAT
+                </span>
+                <span className="flex min-w-0 flex-[2_1_220px] flex-col">
+                  <span className="font-semibold [overflow-wrap:anywhere]">
+                    {c.topic}
+                  </span>
+                  <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
+                    {c.cohort.title}
+                    {showTutor
+                      ? c.tutor
+                        ? ` · with ${c.tutor.name}`
+                        : " · no tutor yet"
+                      : ""}
+                  </span>
+                </span>
+                <span className="min-w-0 flex-[1_1_160px] text-sm">
+                  <Venue item={c} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -463,6 +544,7 @@ function TutorToday() {
           action="Open my courses"
         />
       </div>
+      <ClassesToday title="Your classes today" />
       <QuietTable
         title="Falling behind the longest"
         quiet={quiet}
