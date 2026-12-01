@@ -202,12 +202,11 @@ const CourseCards = () => {
             </CardContent>
             <CardFooter className="flex justify-end">
               <CustomButton
-                isDisabled
                 variant="primary"
-                onClick={() => router.push(`/courses/${course.id}`)}
-                className="cursor-not-allowed"
+                href={`/learning/${course.id}`}
+                ariaLabel={`View the modules and videos of ${course.title}`}
               >
-                View details
+                View content
               </CustomButton>
             </CardFooter>
           </Card>
