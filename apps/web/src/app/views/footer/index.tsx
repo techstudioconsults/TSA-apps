@@ -83,14 +83,6 @@ export const TsaFooter: FC<TsaFooterProperties> = ({
                   Contact Us
                 </Link>
               </li>
-              <li>
-                <Link
-                  className="text-xs text-white hover:text-mid-danger"
-                  href="/careers"
-                >
-                  Careers
-                </Link>
-              </li>
             </ul>
           </div>
           <div className="flex flex-col items-center xl:w-1/3 xl:items-start">
